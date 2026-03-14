@@ -1,0 +1,56 @@
+# iMSITChat - Конфигурация Docker Compose для локального запуска
+# Запускает PostgreSQL, Backend (Express) и Frontend (React) одной командой
+
+services:
+  # PostgreSQL - реляционная БД
+  postgres:
+    image: postgres:16-alpine
+    container_name: imsitchat-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: imsitchat
+      POSTGRES_PASSWORD: imsitchat_secret
+      POSTGRES_DB: imsitchat
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imsitchat -d imsitchat"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Backend - Express API + WebSocket
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: imsitchat-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://imsitchat:imsitchat_secret@postgres:5432/imsitchat
+      JWT_SECRET: imsitchat_jwt_super_secret_key_2024
+      PORT: 3001
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Frontend - React SPA (сборка и сервирование через nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: imsitchat-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

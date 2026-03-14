@@ -1,0 +1,79 @@
+// iMSITChat - Схема базы данных Prisma
+// Реляционная модель: User, Dialog, DialogParticipant, Message
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Пользователь системы
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  username     String
+  role         Role     @default(USER)
+  isOnline     Boolean  @default(false)
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Связи
+  participations DialogParticipant[]
+  sentMessages   Message[]
+
+  @@map("users")
+}
+
+// Роли пользователей
+enum Role {
+  USER
+  ADMIN
+}
+
+// Диалог (личный чат 1-на-1)
+model Dialog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participants DialogParticipant[]
+  messages     Message[]
+
+  @@map("dialogs")
+}
+
+// Связь пользователей с диалогами (N:M)
+model DialogParticipant {
+  id       String   @id @default(cuid())
+  dialogId String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  dialog Dialog @relation(fields: [dialogId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([dialogId, userId])
+  @@map("dialog_participants")
+}
+
+// Сообщение в диалоге
+model Message {
+  id        String   @id @default(cuid())
+  dialogId  String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dialog Dialog @relation(fields: [dialogId], references: [id], onDelete: Cascade)
+  sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([dialogId])
+  @@index([senderId])
+  @@map("messages")
+}
